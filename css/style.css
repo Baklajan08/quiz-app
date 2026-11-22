@@ -539,3 +539,25 @@ footer {
   outline: 3px solid var(--color-primary-dark);
   outline-offset: 3px;
 }
+
+/* Canvas-таймер */
+.timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 auto 16px;
+}
+
+/* Розмір має збігатися зі сталою TIMER_SIZE в app.js */
+.timer__canvas {
+  display: block;
+  width: 96px;
+  height: 96px;
+}
+
+.timer__label {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}

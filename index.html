@@ -47,6 +47,7 @@
             :question="current.question"
             :options="current.options"
             :correct-index="current.correctIndex"
+            :time-limit="timeLimit"
             @answer="onAnswer"
           ></quiz-question>
           <p v-else class="question-text">Вікторину завершено</p>

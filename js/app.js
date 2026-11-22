@@ -1,5 +1,14 @@
 console.log('app.js підключено');
 
+// налаштування таймера
+
+// Скільки секунд дається на відповідь (для швидкої перевірки можна тимчасово поставити 5)
+const QUESTION_TIME_SECONDS = 15;
+// Розмір canvas у CSS-пікселях (має збігатися зі стилем .timer__canvas у CSS)
+const TIMER_SIZE = 96;
+
+// сховища даних
+
 // Режим сховища: 'localStorage' (етап 1) або 'indexedDB' (етап 2, з міграцією)
 const STORAGE_MODE = 'indexedDB';
 
@@ -8,6 +17,8 @@ const LS_MIGRATED_KEY = 'quizResultsMigrated'; // прапорець: мігра
 const DB_NAME = 'QuizDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'results';
+
+// localStorage
 
 // Зберігає масив результатів у localStorage як JSON-рядок
 function saveToLocalStorage(items) {
@@ -26,6 +37,8 @@ function loadFromLocalStorage() {
     return [];
   }
 }
+
+// IndexedDB
 
 // Відкриває базу. onupgradeneeded спрацьовує лише при створенні бази або підвищенні версії:
 // саме тут створюється object store з автоінкрементним ключем id
@@ -113,6 +126,8 @@ async function migrateFromLocalStorage() {
   return oldItems.length;
 }
 
+// Єдиний інтерфейс: застосунок не знає, яке сховище активне
+
 // Повертає всі збережені результати
 async function loadResults() {
   if (STORAGE_MODE === 'localStorage') return loadFromLocalStorage();
@@ -145,6 +160,8 @@ const resultPercent = r => (r.total ? calcScorePercent(r.score, r.total) : 0);
 
 // Форматує ISO-дату у зрозумілий вигляд
 const formatDate = iso => new Date(iso).toLocaleString('uk-UA');
+
+// Питання вікторини
 
 // Адреса API (Open Trivia Database, без ключа)
 const API_URL = 'https://opentdb.com/api.php?amount=10&type=multiple';
@@ -191,21 +208,158 @@ function convertApiQuestion(item, index) {
   return buildQuestion(index + 1, decodeHtml(item.question), options, answer);
 }
 
-// Компонент одного питання. Props: question, options, correctIndex.
-// Локальний реактивний стан selectedIndex; про вибір повідомляє подією answer(selectedIndex)
+// Canvas-таймер
+
+// Компонент таймера. Props: duration (секунд на відповідь), running (чи йде відлік).
+// Малює на Canvas коло-доріжку, дугу залишку часу й число секунд у центрі.
+// Дуга зменшується щокадру в циклі requestAnimationFrame; коли час вийшов,
+// компонент повідомляє батьківському події timeout
+const CountdownTimer = {
+  name: 'CountdownTimer',
+  props: {
+    duration: { type: Number, required: true },
+    running: { type: Boolean, default: true }
+  },
+  emits: ['timeout'],
+  data() {
+    // Реактивним робимо лише ціле число секунд (для aria-label),
+    // а точний залишок часу зберігаємо як звичайну властивість, щоб не перемальовувати Vue щокадру
+    return { secondsLeft: this.duration };
+  },
+  created() {
+    this.remaining = this.duration; // залишок часу в секундах (дробове число)
+    this.lastTime = null;           // мітка часу попереднього кадру
+    this.frameId = null;            // id запиту requestAnimationFrame
+    this.ctx = null;
+  },
+  mounted() {
+    // Обираємо розмір canvas з урахуванням щільності пікселів екрана, щоб дуга була чіткою
+    const canvas = this.$refs.canvas;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = TIMER_SIZE * ratio;
+    canvas.height = TIMER_SIZE * ratio;
+    this.ctx = canvas.getContext('2d');
+    this.ctx.scale(ratio, ratio);
+
+    // Canvas не вміє читати CSS-змінні напряму, тому беремо кольори з :root один раз
+    const styles = getComputedStyle(document.documentElement);
+    const readColor = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+    this.colors = {
+      track: readColor('--color-primary-track', '#e9d5ff'),
+      arc: readColor('--color-primary', '#5b21b6'),
+      danger: readColor('--color-wrong-border', '#991b1b'),
+      text: readColor('--color-text', '#1f1a2e')
+    };
+
+    this.draw();
+    if (this.running) this.start();
+  },
+  // Зупиняємо цикл анімації, коли компонент зникає з екрана
+  beforeUnmount() {
+    this.stop();
+  },
+  watch: {
+    // Відповідь дано (running = false) - зупиняємо відлік, дуга лишається на місці
+    running(value) {
+      if (value) {
+        this.start();
+      } else {
+        this.stop();
+        this.draw();
+      }
+    }
+  },
+  methods: {
+    // Запускає цикл requestAnimationFrame: оновлює залишок, перемальовує кадр, планує наступний
+    start() {
+      this.stop();
+      this.lastTime = null;
+      const tick = now => {
+        if (this.lastTime !== null) {
+          const delta = Math.min(now - this.lastTime, 100) / 1000;
+          this.remaining = Math.max(0, this.remaining - delta);
+        }
+        this.lastTime = now;
+        this.secondsLeft = Math.ceil(this.remaining);
+        this.draw();
+
+        if (this.remaining <= 0) {
+          this.frameId = null;
+          this.$emit('timeout');
+          return;
+        }
+        this.frameId = requestAnimationFrame(tick);
+      };
+      this.frameId = requestAnimationFrame(tick);
+    },
+    // Зупиняє цикл анімації
+    stop() {
+      if (this.frameId !== null) {
+        cancelAnimationFrame(this.frameId);
+        this.frameId = null;
+      }
+    },
+    // Малює один кадр: очищає canvas, малює доріжку, дугу залишку часу та число секунд
+    draw() {
+      const ctx = this.ctx;
+      if (!ctx) return;
+
+      const center = TIMER_SIZE / 2;
+      const radius = center - 8;
+      const fraction = this.remaining / this.duration; // частка часу, що залишилась (від 1 до 0)
+      const startAngle = -Math.PI / 2; // початок угорі
+
+      ctx.clearRect(0, 0, TIMER_SIZE, TIMER_SIZE);
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+
+      // Доріжка: повне коло
+      ctx.strokeStyle = this.colors.track;
+      ctx.beginPath();
+      ctx.arc(center, center, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Дуга залишку часу: чим менше часу, тим коротша дуга; менше 30% - червона
+      if (fraction > 0) {
+        ctx.strokeStyle = fraction > 0.3 ? this.colors.arc : this.colors.danger;
+        ctx.beginPath();
+        ctx.arc(center, center, radius, startAngle, startAngle + Math.PI * 2 * fraction);
+        ctx.stroke();
+      }
+
+      // Число секунд у центрі
+      ctx.fillStyle = this.colors.text;
+      ctx.font = '800 28px Nunito, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(this.secondsLeft), center, center);
+    }
+  },
+  template: `
+    <div class="timer" role="timer" :aria-label="'Залишилось ' + secondsLeft + ' с'">
+      <canvas ref="canvas" class="timer__canvas" aria-hidden="true"></canvas>
+      <p class="timer__label">Час на відповідь</p>
+    </div>
+  `
+};
+
+// Компонент одного питання. Props: question, options, correctIndex, timeLimit.
+// Локальний реактивний стан selectedIndex; про вибір повідомляє подією answer(selectedIndex).
 const QuizQuestion = {
   name: 'QuizQuestion',
+  components: { CountdownTimer },
   props: {
     question: { type: String, required: true },
     options: { type: Array, required: true },
-    correctIndex: { type: Number, required: true }
+    correctIndex: { type: Number, required: true },
+    timeLimit: { type: Number, default: QUESTION_TIME_SECONDS }
   },
   emits: ['answer'],
   data() {
     return { selectedIndex: null };
   },
   computed: {
-    // Похідне значення: чи вже обрано відповідь
+    // Похідне значення: чи вже обрано відповідь (або вийшов час)
     answered() {
       return this.selectedIndex !== null;
     }
@@ -217,6 +371,12 @@ const QuizQuestion = {
       this.selectedIndex = index;
       this.$emit('answer', index);
     },
+    // Практика 12: час вийшов - питання закривається без відповіді
+    timeUp() {
+      if (this.answered) return;
+      this.selectedIndex = -1;
+      this.$emit('answer', -1);
+    },
     // CSS-клас кнопки залежно від стану (правильна / помилкова)
     optionClass(index) {
       if (!this.answered) return '';
@@ -226,24 +386,27 @@ const QuizQuestion = {
     }
   },
   template: `
-    <fieldset class="quiz-fieldset">
-      <legend class="question-text">{{ question }}</legend>
-      <div class="answers-grid" :class="{ 'answers-grid--locked': answered }">
-        <button
-          v-for="(option, index) in options"
-          :key="option"
-          type="button"
-          class="answer-btn"
-          :class="optionClass(index)"
-          :aria-disabled="answered"
-          @click="choose(index)"
-        >
-          {{ option }}
-          <span v-if="answered && index === correctIndex" class="answer-status"><span aria-hidden="true">✓</span> Правильно</span>
-          <span v-else-if="answered && index === selectedIndex" class="answer-status"><span aria-hidden="true">✗</span> Неправильно</span>
-        </button>
-      </div>
-    </fieldset>
+    <div class="quiz-question">
+      <countdown-timer :duration="timeLimit" :running="!answered" @timeout="timeUp"></countdown-timer>
+      <fieldset class="quiz-fieldset">
+        <legend class="question-text">{{ question }}</legend>
+        <div class="answers-grid" :class="{ 'answers-grid--locked': answered }">
+          <button
+            v-for="(option, index) in options"
+            :key="option"
+            type="button"
+            class="answer-btn"
+            :class="optionClass(index)"
+            :aria-disabled="answered"
+            @click="choose(index)"
+          >
+            {{ option }}
+            <span v-if="answered && index === correctIndex" class="answer-status"><span aria-hidden="true">✓</span> Правильно</span>
+            <span v-else-if="answered && index === selectedIndex" class="answer-status"><span aria-hidden="true">✗</span> Неправильно</span>
+          </button>
+        </div>
+      </fieldset>
+    </div>
   `
 };
 
@@ -257,13 +420,12 @@ Vue.createApp({
       score: 0,
       answeredIds: [],
       lastAnswerCorrect: null,
+      timedOut: false,
+      timeLimit: QUESTION_TIME_SECONDS,
       isFinished: false,
-      // round входить у :key компонента, щоб після нового завантаження питань
-      // компонент створювався заново і не зберігав старий вибір
       round: 0,
       loading: false,
       status: { message: '', type: '' },
-      // збережені результати й повідомлення про помилку сховища
       results: [],
       storageError: ''
     };
@@ -289,6 +451,9 @@ Vue.createApp({
     },
     feedbackText() {
       if (!this.isAnswered) return '';
+      if (this.timedOut) {
+        return `⏱ Час вийшов. Правильна відповідь: ${this.current.answer}`;
+      }
       return this.lastAnswerCorrect
         ? '✓ Правильно!'
         : `✗ Неправильно. Правильна відповідь: ${this.current.answer}`;
@@ -309,9 +474,10 @@ Vue.createApp({
     resultPercent,
     formatDate,
 
-    // Обробник події answer від дочірнього компонента: перевіряє відповідь і оновлює бали
+    // Обробник події answer від дочірнього компонента: перевіряє відповідь і оновлює бали.
     onAnswer(selectedIndex) {
       if (this.isAnswered) return;
+      this.timedOut = selectedIndex === -1;
       const correct = selectedIndex === this.current.correctIndex;
       if (correct) this.score++;
       this.lastAnswerCorrect = correct;
@@ -331,6 +497,7 @@ Vue.createApp({
       }
       this.currentIndex++;
       this.lastAnswerCorrect = null;
+      this.timedOut = false;
     },
     // Скидає стан вікторини
     restart() {
@@ -338,6 +505,7 @@ Vue.createApp({
       this.score = 0;
       this.answeredIds = [];
       this.lastAnswerCorrect = null;
+      this.timedOut = false;
       this.isFinished = false;
       this.round++;
     },
@@ -390,7 +558,7 @@ Vue.createApp({
       }
     },
 
-    // fetch -> перевірка response.ok -> JSON -> перетворення -> запис у реактивний стан.
+    // Помилки HTTP і мережі ловить catch, стан завантаження вимикається у finally
     async loadData() {
       this.loading = true;
       this.setStatus('Завантаження питань…', 'loading');
