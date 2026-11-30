@@ -8,82 +8,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <!-- Vue 3 (глобальна збірка). Обидва скрипти з defer виконуються по порядку: спочатку Vue, потім app.js -->
+  <!-- Vue 3. Обидва скрипти з defer виконуються по порядку: спочатку Vue, потім app.js -->
   <script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
   <header>
     <h1>Вікторина</h1>
-    <nav>
-      <a href="#question">Питання</a>
-      <a href="#history">Результати</a>
+    <!-- посилання меню позначено data-link, клік перехоплює роутер -->
+    <nav aria-label="Основна навігація">
+      <a href="#/" data-link>Головна</a>
+      <a href="#/quiz" data-link>Вікторина</a>
+      <a href="#/results" data-link>Результати</a>
     </nav>
   </header>
 
-  <main>
-    <!-- Кореневий елемент Vue: усе всередині є шаблоном застосунку -->
-    <div id="app" v-cloak>
-      <section id="question">
-        <h2>Поточне питання</h2>
-
-        <div class="api-bar">
-          <button type="button" class="action-btn action-btn--secondary" :disabled="loading" @click="loadData">Оновити питання</button>
-          <p v-if="status.message" class="api-status" :class="'api-status--' + status.type" role="status" aria-live="polite">{{ status.message }}</p>
-        </div>
-
-        <div class="question-card">
-          <p class="question-counter">
-            <span class="question-counter__label">Питання</span>
-            <span class="question-counter__current">{{ questionNumber }}</span>
-            <span class="question-counter__total">з {{ questions.length }}</span>
-          </p>
-          <progress class="progress-bar" :value="questionNumber" :max="questions.length" aria-label="Прогрес проходження вікторини">{{ questionNumber }} з {{ questions.length }}</progress>
-          <p class="score">Рахунок: {{ score }} з {{ questions.length }}</p>
-
-          <quiz-question
-            v-if="!isFinished"
-            :key="round + '-' + current.id"
-            :question="current.question"
-            :options="current.options"
-            :correct-index="current.correctIndex"
-            :time-limit="timeLimit"
-            @answer="onAnswer"
-          ></quiz-question>
-          <p v-else class="question-text">Вікторину завершено</p>
-
-          <p v-if="isFinished" class="feedback feedback--result" role="status">Результат: {{ score }} з {{ questions.length }} ({{ percent }}%)</p>
-          <p v-else-if="feedbackText" class="feedback" :class="lastAnswerCorrect ? 'feedback--correct' : 'feedback--wrong'" role="status" aria-live="polite">{{ feedbackText }}</p>
-
-          <div class="quiz-actions">
-            <button type="button" class="action-btn" :disabled="!isAnswered && !isFinished" @click="nextQuestion">{{ nextLabel }}</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="questions">
-        <h2>Усі питання</h2>
-        <p id="questions-count" class="questions-count">Усього питань: {{ questions.length }}</p>
-        <ul id="questions-list" class="questions-list">
-          <li v-for="q in questions" :key="q.id" :data-answer="q.answer" :class="{ answered: answeredIds.includes(q.id) }">{{ q.question }}</li>
-        </ul>
-      </section>
-
-      <!-- результати з локального сховища (localStorage / IndexedDB) -->
-      <section id="history">
-        <h2>Історія спроб</h2>
-        <p v-if="storageError" class="api-status api-status--error" role="alert">{{ storageError }}</p>
-        <p class="questions-count">Збережено спроб: {{ results.length }}. Найкращі результати:</p>
-        <p v-if="!results.length && !storageError" class="history-empty">Поки що немає збережених результатів. Пройдіть вікторину до кінця.</p>
-        <div class="cards">
-          <article v-for="r in bestResults" :key="r.id" class="history-card">
-            <h3>{{ r.score }} з {{ r.total }} ({{ resultPercent(r) }}%)</h3>
-            <p>{{ formatDate(r.date) }}</p>
-            <button type="button" class="delete-btn" :aria-label="'Видалити результат від ' + formatDate(r.date)" @click="onDelete(r.id)">Видалити</button>
-          </article>
-        </div>
-      </section>
-    </div>
+  <!-- єдиний контейнер, у який роутер рендерить усі сторінки -->
+  <main id="app" v-cloak>
+    <keep-alive include="QuizView">
+      <component :is="route.view" :key="route.path"></component>
+    </keep-alive>
   </main>
 
   <footer>
