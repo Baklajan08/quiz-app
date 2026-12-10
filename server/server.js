@@ -1,12 +1,3 @@
-/*
-  Практика 14: найпростіший сервер на Node.js (Express).
-  Один сервер і один порт роблять дві речі:
-    1) роздають статичні файли застосунку (index.html, css/, js/);
-    2) віддають питання вікторини як JSON за адресою GET /api/questions
-       (замість зовнішнього Open Trivia Database з практикуму 9).
-  Статика й API мають один origin (http://localhost:3000), тому CORS не потрібен.
-*/
-
 const path = require("path");
 const express = require("express");
 const questions = require("./questions.json"); // локальні дані: 10 питань
@@ -18,6 +9,34 @@ const ROOT = path.join(__dirname, ".."); // корінь проєкту quiz-app
 const MAX_AMOUNT = 50;
 
 const app = express();
+
+// Безпека (практика 15)
+
+// Не розкриваємо, що сервер працює на Express (заголовок X-Powered-By)
+app.disable("x-powered-by");
+
+// Content-Security-Policy: браузер виконує лише скрипти з дозволених джерел і блокує
+// вбудовані обробники на кшталт <img onerror="...">. Це другий рубіж захисту від XSS.
+// 'unsafe-eval' потрібен Vue у збірці з CDN: вона компілює шаблони з рядків під час роботи.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://unpkg.com 'unsafe-eval'", // свої скрипти + Vue з CDN
+  "style-src 'self' https://fonts.googleapis.com", // свій CSS + CSS шрифтів Google
+  "font-src https://fonts.gstatic.com", // самі файли шрифтів
+  "img-src 'self' data:",
+  "connect-src 'self'", // fetch лише на наш сервер
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'", // сторінку не можна вбудувати в чужий iframe
+].join("; ");
+
+app.use((req, res, next) => {
+  res.setHeader("Content-Security-Policy", CSP);
+  res.setHeader("X-Content-Type-Options", "nosniff"); // браузер не вгадує тип файлу
+  res.setHeader("Referrer-Policy", "no-referrer"); // не передаємо адресу сторінки далі
+  next();
+});
 
 // Журнал запитів у терміналі: видно, що браузер справді звертається до localhost
 app.use((req, res, next) => {

@@ -1,37 +1,45 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="uk">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Вікторина</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
-  <!-- Vue 3. Обидва скрипти з defer виконуються по порядку: спочатку Vue, потім app.js -->
-  <script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
-  <script src="js/app.js" defer></script>
-</head>
-<body>
-  <header>
-    <h1>Вікторина</h1>
-    <!-- посилання меню позначено data-link, клік перехоплює роутер -->
-    <nav aria-label="Основна навігація">
-      <a href="#/" data-link>Головна</a>
-      <a href="#/quiz" data-link>Вікторина</a>
-      <a href="#/results" data-link>Результати</a>
-    </nav>
-  </header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Вікторина</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+    <!-- Vue 3. Обидва скрипти з defer виконуються по порядку: спочатку Vue, потім app.js -->
+    <script
+      src="https://unpkg.com/vue@3.5.46/dist/vue.global.js"
+      integrity="sha384-IyLsDOfwJzh2YnHSfEdOnfLqkMnEDbLRmAPqhd53gRiJ2WtzWekRn+e2abm4hUNo"
+      crossorigin="anonymous"
+      defer
+    ></script>
+    <script src="js/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>Вікторина</h1>
+      <!-- посилання меню позначено data-link, клік перехоплює роутер -->
+      <nav aria-label="Основна навігація">
+        <a href="#/" data-link>Головна</a>
+        <a href="#/quiz" data-link>Вікторина</a>
+        <a href="#/results" data-link>Результати</a>
+      </nav>
+    </header>
 
-  <!-- єдиний контейнер, у який роутер рендерить усі сторінки -->
-  <main id="app" v-cloak>
-    <keep-alive include="QuizView">
-      <component :is="route.view" :key="route.path"></component>
-    </keep-alive>
-  </main>
+    <!-- єдиний контейнер, у який роутер рендерить усі сторінки -->
+    <main id="app" v-cloak>
+      <keep-alive include="QuizView">
+        <component :is="route.view" :key="route.path"></component>
+      </keep-alive>
+    </main>
 
-  <footer>
-    <p>Навчальний проєкт. Автор: Данило Клещар. &copy; 2026</p>
-  </footer>
-</body>
+    <footer>
+      <p>Навчальний проєкт. Автор: Данило Клещар. &copy; 2026</p>
+    </footer>
+  </body>
 </html>
