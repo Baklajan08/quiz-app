@@ -1,0 +1,72 @@
+[
+  {
+    "id": 1,
+    "category": "18",
+    "question": "Яка мова розмітки використовується для структури вебсторінок?",
+    "correct_answer": "HTML",
+    "incorrect_answers": ["CSS", "Python", "SQL"]
+  },
+  {
+    "id": 2,
+    "category": "18",
+    "question": "Який протокол браузер використовує для безпечного з'єднання із сайтом?",
+    "correct_answer": "HTTPS",
+    "incorrect_answers": ["FTP", "SMTP", "SSH"]
+  },
+  {
+    "id": 3,
+    "category": "18",
+    "question": "Що означає абревіатура CPU?",
+    "correct_answer": "Центральний процесор",
+    "incorrect_answers": ["Оперативна пам'ять", "Відеокарта", "Жорсткий диск"]
+  },
+  {
+    "id": 4,
+    "category": "9",
+    "question": "Скільки хвилин в одній годині?",
+    "correct_answer": "60",
+    "incorrect_answers": ["50", "100", "30"]
+  },
+  {
+    "id": 5,
+    "category": "17",
+    "question": "Яка планета Сонячної системи найближча до Сонця?",
+    "correct_answer": "Меркурій",
+    "incorrect_answers": ["Венера", "Марс", "Юпітер"]
+  },
+  {
+    "id": 6,
+    "category": "19",
+    "question": "Чому дорівнює квадратний корінь із 81?",
+    "correct_answer": "9",
+    "incorrect_answers": ["8", "7", "11"]
+  },
+  {
+    "id": 7,
+    "category": "21",
+    "question": "Скільки гравців однієї команди одночасно перебувають на футбольному полі?",
+    "correct_answer": "11",
+    "incorrect_answers": ["9", "10", "12"]
+  },
+  {
+    "id": 8,
+    "category": "22",
+    "question": "Яка річка протікає через Київ?",
+    "correct_answer": "Дніпро",
+    "incorrect_answers": ["Дністер", "Південний Буг", "Десна"]
+  },
+  {
+    "id": 9,
+    "category": "23",
+    "question": "У якому році Україна проголосила незалежність?",
+    "correct_answer": "1991",
+    "incorrect_answers": ["1986", "1996", "2004"]
+  },
+  {
+    "id": 10,
+    "category": "27",
+    "question": "Яка тварина є найбільшою на суші?",
+    "correct_answer": "Африканський слон",
+    "incorrect_answers": ["Жираф", "Бегемот", "Носоріг"]
+  }
+]
